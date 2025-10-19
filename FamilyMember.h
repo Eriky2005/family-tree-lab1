@@ -23,7 +23,8 @@ private:
 	void calculateAge();
 	bool isValidDate(const char *date) const;
 	void resizeChildren();
-	bool isChild(FamilyMember *child) const; // Добавлен прототип
+	bool isChild(FamilyMember *child) const;
+	void updateParentChildRelationships();
 
 public:
 	// Constructors and destructor
@@ -50,15 +51,17 @@ public:
 	void setFullName(const char *name);
 	void setBirthDate(const char *date);
 	void setDeathDate(const char *date);
-	void setFather(FamilyMember *f);
-	void setMother(FamilyMember *m);
-	void setSpouse(FamilyMember *s);
-	void addChild(FamilyMember *child);
-	void removeChild(FamilyMember *child);
+	void setFather(FamilyMember *f, bool updateReverse = true);
+	void setMother(FamilyMember *m, bool updateReverse = true);
+	void setSpouse(FamilyMember *s, bool updateReverse = true);
+	void addChild(FamilyMember *child, bool updateReverse = true);
+	void removeChild(FamilyMember *child, bool updateReverse = true);
+	void clearRelationships();
 
 	// Relationship methods
 	void displayRelationships() const;
 	bool isRelatedTo(const FamilyMember *other) const;
+	void displayDetailed() const;
 
 	// Virtual method implementations
 	void display() const override;

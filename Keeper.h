@@ -2,6 +2,7 @@
 #define KEEPER_H
 
 #include "Base.h"
+#include <fstream>
 
 class Keeper
 {
@@ -19,6 +20,8 @@ public:
 	void add(Base *item);
 	void remove(int index);
 	void displayAll() const;
+	void saveToFile(const char *filename) const;
+	void loadFromFile(const char *filename);
 
 	int getSize() const { return size; }
 	Base *getItem(int index) const;

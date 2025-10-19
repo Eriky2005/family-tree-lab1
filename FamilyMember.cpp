@@ -19,6 +19,21 @@ public:
 	const char *what() const noexcept override { return message; }
 };
 
+class RelationshipException : public std::exception
+{
+private:
+	char *message;
+
+public:
+	RelationshipException(const char *msg)
+	{
+		message = new char[strlen(msg) + 1];
+		strcpy(message, msg);
+	}
+	~RelationshipException() { delete[] message; }
+	const char *what() const noexcept override { return message; }
+};
+
 FamilyMember::FamilyMember()
 	: fullName(nullptr), birthDate(nullptr), deathDate(nullptr), age(0),
 	  father(nullptr), mother(nullptr), spouse(nullptr), children(nullptr),
@@ -107,11 +122,15 @@ FamilyMember::FamilyMember(const FamilyMember &other)
 
 FamilyMember::~FamilyMember()
 {
+	// Сохраняем имя перед освобождением памяти
+	std::string name = (fullName ? fullName : "unknown");
+
 	delete[] fullName;
 	delete[] birthDate;
 	delete[] deathDate;
 	delete[] children;
-	std::cout << "FamilyMember: Destructor called for " << (fullName ? fullName : "unknown") << std::endl;
+
+	std::cout << "FamilyMember: Destructor called for " << name << std::endl;
 }
 
 FamilyMember &FamilyMember::operator=(const FamilyMember &other)
@@ -158,19 +177,39 @@ void FamilyMember::calculateAge()
 	if (!birthDate)
 		return;
 
-	std::tm birth_tm = {};
-	sscanf(birthDate, "%d.%d.%d", &birth_tm.tm_mday, &birth_tm.tm_mon, &birth_tm.tm_year);
-	birth_tm.tm_mon -= 1;
-	birth_tm.tm_year -= 1900;
+	int birth_day, birth_month, birth_year;
+	sscanf(birthDate, "%d.%d.%d", &birth_day, &birth_month, &birth_year);
 
+	// Get current date
 	std::time_t now = std::time(nullptr);
 	std::tm *current_tm = std::localtime(&now);
 
-	age = current_tm->tm_year - birth_tm.tm_year;
-	if (current_tm->tm_mon < birth_tm.tm_mon ||
-		(current_tm->tm_mon == birth_tm.tm_mon && current_tm->tm_mday < birth_tm.tm_mday))
+	int current_year = current_tm->tm_year + 1900;
+	int current_month = current_tm->tm_mon + 1;
+	int current_day = current_tm->tm_mday;
+
+	// Calculate age
+	age = current_year - birth_year;
+
+	// Adjust if birthday hasn't occurred yet this year
+	if (current_month < birth_month ||
+		(current_month == birth_month && current_day < birth_day))
 	{
 		age--;
+	}
+
+	// If death date exists, calculate age at death
+	if (deathDate)
+	{
+		int death_day, death_month, death_year;
+		sscanf(deathDate, "%d.%d.%d", &death_day, &death_month, &death_year);
+
+		age = death_year - birth_year;
+		if (death_month < birth_month ||
+			(death_month == birth_month && death_day < birth_day))
+		{
+			age--;
+		}
 	}
 }
 
@@ -189,7 +228,17 @@ bool FamilyMember::isValidDate(const char *date) const
 		return false;
 	if (month < 1 || month > 12)
 		return false;
-	if (day < 1 || day > 31)
+
+	// Check days in month
+	int daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+	// Leap year check
+	if (month == 2 && ((year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)))
+	{
+		daysInMonth[1] = 29;
+	}
+
+	if (day < 1 || day > daysInMonth[month - 1])
 		return false;
 
 	return true;
@@ -217,57 +266,66 @@ void FamilyMember::resizeChildren()
 	}
 }
 
-void FamilyMember::setFather(FamilyMember *f)
+void FamilyMember::setFather(FamilyMember *f, bool updateReverse)
 {
 	if (f == this)
-		throw std::invalid_argument("Cannot be own father");
+		throw RelationshipException("Cannot be own father");
+	if (f == mother)
+		throw RelationshipException("Father cannot be the same as mother");
+
 	father = f;
-	if (f)
+	if (f && updateReverse)
 	{
-		f->addChild(this);
+		f->addChild(this, false);
 	}
 }
 
-void FamilyMember::setMother(FamilyMember *m)
+void FamilyMember::setMother(FamilyMember *m, bool updateReverse)
 {
 	if (m == this)
-		throw std::invalid_argument("Cannot be own mother");
+		throw RelationshipException("Cannot be own mother");
+	if (m == father)
+		throw RelationshipException("Mother cannot be the same as father");
+
 	mother = m;
-	if (m)
+	if (m && updateReverse)
 	{
-		m->addChild(this);
+		m->addChild(this, false);
 	}
 }
 
-void FamilyMember::setSpouse(FamilyMember *s)
+void FamilyMember::setSpouse(FamilyMember *s, bool updateReverse)
 {
 	if (s == this)
-		throw std::invalid_argument("Cannot be spouse to yourself");
+		throw RelationshipException("Cannot be spouse to yourself");
+
 	spouse = s;
-	if (s && s->getSpouse() != this)
+	if (s && updateReverse && s->getSpouse() != this)
 	{
-		s->setSpouse(this);
+		s->setSpouse(this, false);
 	}
 }
 
-void FamilyMember::addChild(FamilyMember *child)
+void FamilyMember::addChild(FamilyMember *child, bool updateReverse)
 {
 	if (child == this)
-		throw std::invalid_argument("Cannot be own child");
+		throw RelationshipException("Cannot be own child");
 	if (isChild(child))
 		return;
 
 	resizeChildren();
 	children[childrenCount++] = child;
 
-	// Set this as parent (упрощенная логика)
-	if (!child->getFather())
+	if (updateReverse)
 	{
-		child->setFather(this);
-	}
-	else if (!child->getMother())
-	{
-		child->setMother(this);
+		if (!child->getFather() && child->getMother() != this)
+		{
+			child->setFather(this, false);
+		}
+		else if (!child->getMother() && child->getFather() != this)
+		{
+			child->setMother(this, false);
+		}
 	}
 }
 
@@ -288,7 +346,7 @@ FamilyMember *FamilyMember::getChild(int index) const
 	return children[index];
 }
 
-void FamilyMember::removeChild(FamilyMember *child)
+void FamilyMember::removeChild(FamilyMember *child, bool updateReverse)
 {
 	for (int i = 0; i < childrenCount; i++)
 	{
@@ -299,9 +357,43 @@ void FamilyMember::removeChild(FamilyMember *child)
 				children[j] = children[j + 1];
 			}
 			children[--childrenCount] = nullptr;
+
+			if (updateReverse)
+			{
+				if (child->getFather() == this)
+					child->setFather(nullptr, false);
+				if (child->getMother() == this)
+					child->setMother(nullptr, false);
+			}
 			break;
 		}
 	}
+}
+
+void FamilyMember::clearRelationships()
+{
+	if (father)
+		father->removeChild(this, false);
+	if (mother)
+		mother->removeChild(this, false);
+	if (spouse)
+		spouse->setSpouse(nullptr, false);
+
+	for (int i = 0; i < childrenCount; i++)
+	{
+		if (children[i])
+		{
+			if (children[i]->getFather() == this)
+				children[i]->setFather(nullptr, false);
+			if (children[i]->getMother() == this)
+				children[i]->setMother(nullptr, false);
+		}
+	}
+
+	father = nullptr;
+	mother = nullptr;
+	spouse = nullptr;
+	childrenCount = 0;
 }
 
 void FamilyMember::displayRelationships() const
@@ -311,13 +403,26 @@ void FamilyMember::displayRelationships() const
 	std::cout << "Mother: " << (mother ? mother->getFullName() : "Unknown") << std::endl;
 	std::cout << "Spouse: " << (spouse ? spouse->getFullName() : "None") << std::endl;
 	std::cout << "Children (" << childrenCount << "): ";
-	for (int i = 0; i < childrenCount; i++)
+	if (childrenCount == 0)
 	{
-		std::cout << children[i]->getFullName();
-		if (i < childrenCount - 1)
-			std::cout << ", ";
+		std::cout << "None";
+	}
+	else
+	{
+		for (int i = 0; i < childrenCount; i++)
+		{
+			std::cout << children[i]->getFullName();
+			if (i < childrenCount - 1)
+				std::cout << ", ";
+		}
 	}
 	std::cout << std::endl;
+}
+
+void FamilyMember::displayDetailed() const
+{
+	display();
+	displayRelationships();
 }
 
 bool FamilyMember::isRelatedTo(const FamilyMember *other) const
@@ -356,7 +461,7 @@ void FamilyMember::setDeathDate(const char *date)
 	{
 		if (!isValidDate(date))
 		{
-			throw InvalidDateException("Invalid date format (use DD.MM.YYYY)");
+			throw InvalidDateException("Invalid death date format (use DD.MM.YYYY)");
 		}
 		delete[] deathDate;
 		deathDate = new char[strlen(date) + 1];
@@ -412,10 +517,10 @@ void FamilyMember::edit()
 
 void FamilyMember::saveToFile(std::ostream &os) const
 {
-	os << fullName << std::endl;
-	os << birthDate << std::endl;
-	os << (deathDate ? deathDate : "ALIVE") << std::endl;
-	os << age << std::endl;
+	os << fullName << "\n";
+	os << birthDate << "\n";
+	os << (deathDate ? deathDate : "ALIVE") << "\n";
+	os << age << "\n";
 }
 
 void FamilyMember::loadFromFile(std::istream &is)

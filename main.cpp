@@ -1,20 +1,32 @@
 #include <iostream>
 #include <limits>
+#include <cstring>
 #include "Keeper.h"
 #include "FamilyMember.h"
 
-void displayMenu()
+void displayMainMenu()
 {
 	std::cout << "\n=== Family Tree System ===" << std::endl;
 	std::cout << "1. Add family member" << std::endl;
 	std::cout << "2. Display all members" << std::endl;
 	std::cout << "3. Edit member" << std::endl;
 	std::cout << "4. Remove member" << std::endl;
-	std::cout << "5. Set relationships" << std::endl;
-	std::cout << "6. Display relationships" << std::endl;
+	std::cout << "5. Manage relationships" << std::endl;
+	std::cout << "6. Display member details" << std::endl;
 	std::cout << "7. Save to file" << std::endl;
 	std::cout << "8. Load from file" << std::endl;
 	std::cout << "0. Exit" << std::endl;
+	std::cout << "Choose option: ";
+}
+
+void displayRelationshipMenu()
+{
+	std::cout << "\n=== Relationship Management ===" << std::endl;
+	std::cout << "1. Set parents" << std::endl;
+	std::cout << "2. Set spouse" << std::endl;
+	std::cout << "3. Add child" << std::endl;
+	std::cout << "4. Remove relationship" << std::endl;
+	std::cout << "0. Back to main menu" << std::endl;
 	std::cout << "Choose option: ";
 }
 
@@ -52,79 +64,114 @@ void addMember(Keeper &keeper)
 	}
 }
 
-void setRelationships(Keeper &keeper)
+void manageRelationships(Keeper &keeper)
 {
 	if (keeper.getSize() < 2)
 	{
-		std::cout << "Need at least 2 members to set relationships." << std::endl;
+		std::cout << "Need at least 2 members to manage relationships." << std::endl;
 		return;
 	}
-
-	std::cout << "\n=== Set Relationships ===" << std::endl;
-	keeper.displayAll();
-
-	int member1, member2;
-	std::cout << "Select first member (1-" << keeper.getSize() << "): ";
-	std::cin >> member1;
-	std::cin.ignore();
-
-	std::cout << "Select second member (1-" << keeper.getSize() << "): ";
-	std::cin >> member2;
-	std::cin.ignore();
-
-	if (member1 < 1 || member1 > keeper.getSize() ||
-		member2 < 1 || member2 > keeper.getSize())
-	{
-		std::cout << "Invalid selection!" << std::endl;
-		return;
-	}
-
-	FamilyMember *m1 = dynamic_cast<FamilyMember *>(keeper.getItem(member1 - 1));
-	FamilyMember *m2 = dynamic_cast<FamilyMember *>(keeper.getItem(member2 - 1));
-
-	if (!m1 || !m2)
-	{
-		std::cout << "Invalid members!" << std::endl;
-		return;
-	}
-
-	std::cout << "\nSet relationship:" << std::endl;
-	std::cout << "1. Set as spouse" << std::endl;
-	std::cout << "2. Set as parent-child" << std::endl;
-	std::cout << "Choose option: ";
 
 	int choice;
-	std::cin >> choice;
-	std::cin.ignore();
-
-	try
+	do
 	{
-		if (choice == 1)
-		{
-			m1->setSpouse(m2);
-			std::cout << "Spouse relationship set!" << std::endl;
-		}
-		else if (choice == 2)
-		{
-			std::cout << "Set as: 1. Father 2. Mother 3. Child: ";
-			int relType;
-			std::cin >> relType;
-			std::cin.ignore();
+		displayRelationshipMenu();
+		std::cin >> choice;
+		std::cin.ignore();
 
-			if (relType == 1)
-				m2->setFather(m1);
-			else if (relType == 2)
-				m2->setMother(m1);
-			else if (relType == 3)
-				m1->addChild(m2);
-			else
-				std::cout << "Invalid choice!" << std::endl;
+		if (choice == 0)
+			break;
+
+		if (choice < 1 || choice > 4)
+		{
+			std::cout << "Invalid option!" << std::endl;
+			continue;
 		}
-	}
-	catch (const std::exception &e)
-	{
-		std::cout << "Error: " << e.what() << std::endl;
-	}
+
+		std::cout << "\nAvailable members:" << std::endl;
+		keeper.displayAll();
+
+		int memberIndex;
+		std::cout << "Select member (1-" << keeper.getSize() << "): ";
+		std::cin >> memberIndex;
+		std::cin.ignore();
+
+		if (memberIndex < 1 || memberIndex > keeper.getSize())
+		{
+			std::cout << "Invalid selection!" << std::endl;
+			continue;
+		}
+
+		FamilyMember *current = dynamic_cast<FamilyMember *>(keeper.getItem(memberIndex - 1));
+
+		try
+		{
+			switch (choice)
+			{
+			case 1:
+			{ // Set parents
+				int fatherIndex, motherIndex;
+				std::cout << "Select father (0 for none, 1-" << keeper.getSize() << "): ";
+				std::cin >> fatherIndex;
+				std::cin.ignore();
+
+				std::cout << "Select mother (0 for none, 1-" << keeper.getSize() << "): ";
+				std::cin >> motherIndex;
+				std::cin.ignore();
+
+				if (fatherIndex > 0 && fatherIndex <= keeper.getSize())
+				{
+					current->setFather(dynamic_cast<FamilyMember *>(keeper.getItem(fatherIndex - 1)));
+				}
+				if (motherIndex > 0 && motherIndex <= keeper.getSize())
+				{
+					current->setMother(dynamic_cast<FamilyMember *>(keeper.getItem(motherIndex - 1)));
+				}
+				std::cout << "Parents set successfully!" << std::endl;
+				break;
+			}
+			case 2:
+			{ // Set spouse
+				int spouseIndex;
+				std::cout << "Select spouse (1-" << keeper.getSize() << "): ";
+				std::cin >> spouseIndex;
+				std::cin.ignore();
+
+				if (spouseIndex >= 1 && spouseIndex <= keeper.getSize())
+				{
+					current->setSpouse(dynamic_cast<FamilyMember *>(keeper.getItem(spouseIndex - 1)));
+					std::cout << "Spouse set successfully!" << std::endl;
+				}
+				break;
+			}
+			case 3:
+			{ // Add child
+				int childIndex;
+				std::cout << "Select child to add (1-" << keeper.getSize() << "): ";
+				std::cin >> childIndex;
+				std::cin.ignore();
+
+				if (childIndex >= 1 && childIndex <= keeper.getSize())
+				{
+					current->addChild(dynamic_cast<FamilyMember *>(keeper.getItem(childIndex - 1)));
+					std::cout << "Child added successfully!" << std::endl;
+				}
+				break;
+			}
+			case 4:
+			{ // Remove relationships
+				current->clearRelationships();
+				std::cout << "All relationships cleared for " << current->getFullName() << std::endl;
+				break;
+			}
+			}
+		}
+		catch (const std::exception &e)
+		{
+			std::cout << "Error: " << e.what() << std::endl;
+		}
+
+	} while (choice != 0);
 }
 
 int main()
@@ -132,73 +179,117 @@ int main()
 	Keeper familyTree;
 	int choice;
 
+	std::cout << "=== Family Tree Management System ===" << std::endl;
+	std::cout << "All constructors and destructors will be displayed during operation" << std::endl;
+
 	do
 	{
-		displayMenu();
+		displayMainMenu();
 		std::cin >> choice;
 		std::cin.ignore();
 
-		switch (choice)
+		try
 		{
-		case 1:
-			addMember(familyTree);
-			break;
-		case 2:
-			familyTree.displayAll();
-			break;
-		case 3:
-			if (familyTree.getSize() > 0)
+			switch (choice)
 			{
+			case 1:
+				addMember(familyTree);
+				break;
+			case 2:
 				familyTree.displayAll();
-				std::cout << "Select member to edit (1-" << familyTree.getSize() << "): ";
-				int index;
-				std::cin >> index;
-				std::cin.ignore();
-				if (index >= 1 && index <= familyTree.getSize())
+				break;
+			case 3:
+				if (familyTree.getSize() > 0)
 				{
-					familyTree.getItem(index - 1)->edit();
+					familyTree.displayAll();
+					std::cout << "Select member to edit (1-" << familyTree.getSize() << "): ";
+					int index;
+					std::cin >> index;
+					std::cin.ignore();
+					if (index >= 1 && index <= familyTree.getSize())
+					{
+						familyTree.getItem(index - 1)->edit();
+					}
+					else
+					{
+						std::cout << "Invalid selection!" << std::endl;
+					}
 				}
-			}
-			break;
-		case 4:
-			if (familyTree.getSize() > 0)
+				else
+				{
+					std::cout << "No members to edit!" << std::endl;
+				}
+				break;
+			case 4:
+				if (familyTree.getSize() > 0)
+				{
+					familyTree.displayAll();
+					std::cout << "Select member to remove (1-" << familyTree.getSize() << "): ";
+					int index;
+					std::cin >> index;
+					std::cin.ignore();
+					if (index >= 1 && index <= familyTree.getSize())
+					{
+						familyTree.remove(index - 1);
+						std::cout << "Member removed successfully!" << std::endl;
+					}
+					else
+					{
+						std::cout << "Invalid selection!" << std::endl;
+					}
+				}
+				else
+				{
+					std::cout << "No members to remove!" << std::endl;
+				}
+				break;
+			case 5:
+				manageRelationships(familyTree);
+				break;
+			case 6:
+				if (familyTree.getSize() > 0)
+				{
+					familyTree.displayAll();
+					std::cout << "Select member to show details (1-" << familyTree.getSize() << "): ";
+					int index;
+					std::cin >> index;
+					std::cin.ignore();
+					if (index >= 1 && index <= familyTree.getSize())
+					{
+						FamilyMember *m = dynamic_cast<FamilyMember *>(familyTree.getItem(index - 1));
+						if (m)
+							m->displayDetailed();
+					}
+				}
+				break;
+			case 7:
 			{
-				familyTree.displayAll();
-				std::cout << "Select member to remove (1-" << familyTree.getSize() << "): ";
-				int index;
-				std::cin >> index;
-				std::cin.ignore();
-				if (index >= 1 && index <= familyTree.getSize())
-				{
-					familyTree.remove(index - 1);
-				}
+				char filename[100];
+				std::cout << "Enter filename to save: ";
+				std::cin.getline(filename, 100);
+				familyTree.saveToFile(filename);
+				break;
 			}
-			break;
-		case 5:
-			setRelationships(familyTree);
-			break;
-		case 6:
-			if (familyTree.getSize() > 0)
+			case 8:
 			{
-				familyTree.displayAll();
-				std::cout << "Select member to show relationships (1-" << familyTree.getSize() << "): ";
-				int index;
-				std::cin >> index;
-				std::cin.ignore();
-				if (index >= 1 && index <= familyTree.getSize())
-				{
-					FamilyMember *m = dynamic_cast<FamilyMember *>(familyTree.getItem(index - 1));
-					if (m)
-						m->displayRelationships();
-				}
+				char filename[100];
+				std::cout << "Enter filename to load: ";
+				std::cin.getline(filename, 100);
+				familyTree.loadFromFile(filename);
+				break;
 			}
-			break;
-		case 0:
-			std::cout << "Goodbye!" << std::endl;
-			break;
-		default:
-			std::cout << "Invalid option!" << std::endl;
+			case 0:
+				std::cout << "Goodbye!" << std::endl;
+				break;
+			default:
+				std::cout << "Invalid option!" << std::endl;
+			}
 		}
+		catch (const std::exception &e)
+		{
+			std::cout << "Error: " << e.what() << std::endl;
+		}
+
 	} while (choice != 0);
 
 	return 0;
