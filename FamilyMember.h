@@ -12,8 +12,18 @@ private:
 	char *deathDate;
 	int age;
 
+	// Family relationships
+	FamilyMember *father;
+	FamilyMember *mother;
+	FamilyMember *spouse;
+	FamilyMember **children;
+	int childrenCount;
+	int childrenCapacity;
+
 	void calculateAge();
 	bool isValidDate(const char *date) const;
+	void resizeChildren();
+	bool isChild(FamilyMember *child) const; // Добавлен прототип
 
 public:
 	// Constructors and destructor
@@ -30,11 +40,25 @@ public:
 	const char *getBirthDate() const { return birthDate; }
 	const char *getDeathDate() const { return deathDate; }
 	int getAge() const { return age; }
+	FamilyMember *getFather() const { return father; }
+	FamilyMember *getMother() const { return mother; }
+	FamilyMember *getSpouse() const { return spouse; }
+	int getChildrenCount() const { return childrenCount; }
+	FamilyMember *getChild(int index) const;
 
 	// Set methods
 	void setFullName(const char *name);
 	void setBirthDate(const char *date);
 	void setDeathDate(const char *date);
+	void setFather(FamilyMember *f);
+	void setMother(FamilyMember *m);
+	void setSpouse(FamilyMember *s);
+	void addChild(FamilyMember *child);
+	void removeChild(FamilyMember *child);
+
+	// Relationship methods
+	void displayRelationships() const;
+	bool isRelatedTo(const FamilyMember *other) const;
 
 	// Virtual method implementations
 	void display() const override;

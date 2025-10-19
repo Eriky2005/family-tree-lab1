@@ -20,12 +20,21 @@ public:
 };
 
 FamilyMember::FamilyMember()
-	: fullName(nullptr), birthDate(nullptr), deathDate(nullptr), age(0)
+	: fullName(nullptr), birthDate(nullptr), deathDate(nullptr), age(0),
+	  father(nullptr), mother(nullptr), spouse(nullptr), children(nullptr),
+	  childrenCount(0), childrenCapacity(5)
 {
+	children = new FamilyMember *[childrenCapacity];
+	for (int i = 0; i < childrenCapacity; i++)
+	{
+		children[i] = nullptr;
+	}
 	std::cout << "FamilyMember: Default constructor called" << std::endl;
 }
 
 FamilyMember::FamilyMember(const char *name, const char *bDate, const char *dDate)
+	: father(nullptr), mother(nullptr), spouse(nullptr), children(nullptr),
+	  childrenCount(0), childrenCapacity(5)
 {
 	if (!name || strlen(name) == 0)
 	{
@@ -55,11 +64,19 @@ FamilyMember::FamilyMember(const char *name, const char *bDate, const char *dDat
 		deathDate = nullptr;
 	}
 
+	children = new FamilyMember *[childrenCapacity];
+	for (int i = 0; i < childrenCapacity; i++)
+	{
+		children[i] = nullptr;
+	}
+
 	calculateAge();
 	std::cout << "FamilyMember: Parameterized constructor called for " << fullName << std::endl;
 }
 
 FamilyMember::FamilyMember(const FamilyMember &other)
+	: father(nullptr), mother(nullptr), spouse(nullptr), children(nullptr),
+	  childrenCount(0), childrenCapacity(other.childrenCapacity)
 {
 	fullName = new char[strlen(other.fullName) + 1];
 	strcpy(fullName, other.fullName);
@@ -78,6 +95,13 @@ FamilyMember::FamilyMember(const FamilyMember &other)
 	}
 
 	age = other.age;
+
+	children = new FamilyMember *[childrenCapacity];
+	for (int i = 0; i < childrenCapacity; i++)
+	{
+		children[i] = nullptr;
+	}
+
 	std::cout << "FamilyMember: Copy constructor called for " << fullName << std::endl;
 }
 
@@ -86,6 +110,7 @@ FamilyMember::~FamilyMember()
 	delete[] fullName;
 	delete[] birthDate;
 	delete[] deathDate;
+	delete[] children;
 	std::cout << "FamilyMember: Destructor called for " << (fullName ? fullName : "unknown") << std::endl;
 }
 
@@ -96,6 +121,7 @@ FamilyMember &FamilyMember::operator=(const FamilyMember &other)
 		delete[] fullName;
 		delete[] birthDate;
 		delete[] deathDate;
+		delete[] children;
 
 		fullName = new char[strlen(other.fullName) + 1];
 		strcpy(fullName, other.fullName);
@@ -114,6 +140,14 @@ FamilyMember &FamilyMember::operator=(const FamilyMember &other)
 		}
 
 		age = other.age;
+
+		childrenCapacity = other.childrenCapacity;
+		childrenCount = 0;
+		children = new FamilyMember *[childrenCapacity];
+		for (int i = 0; i < childrenCapacity; i++)
+		{
+			children[i] = nullptr;
+		}
 	}
 	std::cout << "FamilyMember: Assignment operator called for " << fullName << std::endl;
 	return *this;
@@ -159,6 +193,138 @@ bool FamilyMember::isValidDate(const char *date) const
 		return false;
 
 	return true;
+}
+
+void FamilyMember::resizeChildren()
+{
+	if (childrenCount >= childrenCapacity)
+	{
+		int newCapacity = childrenCapacity * 2;
+		FamilyMember **newChildren = new FamilyMember *[newCapacity];
+
+		for (int i = 0; i < childrenCount; i++)
+		{
+			newChildren[i] = children[i];
+		}
+		for (int i = childrenCount; i < newCapacity; i++)
+		{
+			newChildren[i] = nullptr;
+		}
+
+		delete[] children;
+		children = newChildren;
+		childrenCapacity = newCapacity;
+	}
+}
+
+void FamilyMember::setFather(FamilyMember *f)
+{
+	if (f == this)
+		throw std::invalid_argument("Cannot be own father");
+	father = f;
+	if (f)
+	{
+		f->addChild(this);
+	}
+}
+
+void FamilyMember::setMother(FamilyMember *m)
+{
+	if (m == this)
+		throw std::invalid_argument("Cannot be own mother");
+	mother = m;
+	if (m)
+	{
+		m->addChild(this);
+	}
+}
+
+void FamilyMember::setSpouse(FamilyMember *s)
+{
+	if (s == this)
+		throw std::invalid_argument("Cannot be spouse to yourself");
+	spouse = s;
+	if (s && s->getSpouse() != this)
+	{
+		s->setSpouse(this);
+	}
+}
+
+void FamilyMember::addChild(FamilyMember *child)
+{
+	if (child == this)
+		throw std::invalid_argument("Cannot be own child");
+	if (isChild(child))
+		return;
+
+	resizeChildren();
+	children[childrenCount++] = child;
+
+	// Set this as parent (упрощенная логика)
+	if (!child->getFather())
+	{
+		child->setFather(this);
+	}
+	else if (!child->getMother())
+	{
+		child->setMother(this);
+	}
+}
+
+bool FamilyMember::isChild(FamilyMember *child) const
+{
+	for (int i = 0; i < childrenCount; i++)
+	{
+		if (children[i] == child)
+			return true;
+	}
+	return false;
+}
+
+FamilyMember *FamilyMember::getChild(int index) const
+{
+	if (index < 0 || index >= childrenCount)
+		return nullptr;
+	return children[index];
+}
+
+void FamilyMember::removeChild(FamilyMember *child)
+{
+	for (int i = 0; i < childrenCount; i++)
+	{
+		if (children[i] == child)
+		{
+			for (int j = i; j < childrenCount - 1; j++)
+			{
+				children[j] = children[j + 1];
+			}
+			children[--childrenCount] = nullptr;
+			break;
+		}
+	}
+}
+
+void FamilyMember::displayRelationships() const
+{
+	std::cout << "\n=== Relationships for " << fullName << " ===" << std::endl;
+	std::cout << "Father: " << (father ? father->getFullName() : "Unknown") << std::endl;
+	std::cout << "Mother: " << (mother ? mother->getFullName() : "Unknown") << std::endl;
+	std::cout << "Spouse: " << (spouse ? spouse->getFullName() : "None") << std::endl;
+	std::cout << "Children (" << childrenCount << "): ";
+	for (int i = 0; i < childrenCount; i++)
+	{
+		std::cout << children[i]->getFullName();
+		if (i < childrenCount - 1)
+			std::cout << ", ";
+	}
+	std::cout << std::endl;
+}
+
+bool FamilyMember::isRelatedTo(const FamilyMember *other) const
+{
+	if (!other)
+		return false;
+	return (father == other || mother == other || spouse == other || isChild(const_cast<FamilyMember *>(other)));
 }
 
 void FamilyMember::setFullName(const char *name)
